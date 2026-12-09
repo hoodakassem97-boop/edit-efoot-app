@@ -81,6 +81,26 @@ jobs:
             sed -i -E 's/(minSdkVersion|minSdk)[[:space:]]*=?[[:space:]]*flutter\.minSdkVersion/minSdk = 24/' "$f"
           done
 
+      # package_info_plus 9.x ships Kotlin metadata 2.2.0, which the Kotlin
+      # compiler that Flutter 3.27 scaffolds (1.8.x) cannot read: "Class
+      # 'kotlin.Unit' was compiled with an incompatible version of Kotlin".
+      # Move the Android Kotlin plugin to 2.1.10 for the app module.
+      - name: Bump Android Kotlin plugin
+        run: |
+          set -euo pipefail
+          if [ -f android/settings.gradle ]; then
+            sed -i -E 's/(org\.jetbrains\.kotlin\.android" version )"[0-9][^"]*"/\1"2.1.10"/' android/settings.gradle
+            grep -n 'kotlin' android/settings.gradle || true
+          fi
+          if [ -f android/settings.gradle.kts ]; then
+            sed -i -E 's/(org\.jetbrains\.kotlin\.android"\) version )"[0-9][^"]*"/\1"2.1.10"/' android/settings.gradle.kts
+            grep -n 'kotlin' android/settings.gradle.kts || true
+          fi
+          if [ -f android/build.gradle ]; then
+            sed -i -E 's/ext\.kotlin_version = .*/ext.kotlin_version = "2.1.10"/' android/build.gradle
+            grep -n 'kotlin_version' android/build.gradle || true
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
