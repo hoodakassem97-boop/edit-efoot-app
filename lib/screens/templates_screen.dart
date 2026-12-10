@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/overlay_templates.dart';
+import '../widgets/squircle_icon.dart';
+import '../widgets/app_back_button.dart';
 
 /// شاشة اختيار قالب التصميم (بانر هدف / فوز / هايلايتس ...)
 /// ترجع للمحرر بالنوع المختار + النص المطلوب
@@ -25,7 +27,10 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('قوالب التصميم')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('قوالب التصميم'),
+      ),
       body: Column(
         children: [
           Expanded(
@@ -43,19 +48,32 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 final selected = _selectedType == t.type;
                 return GestureDetector(
                   onTap: () => setState(() => _selectedType = t.type),
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
                     decoration: BoxDecoration(
-                      color: selected ? Colors.green.shade100 : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(16),
+                      color: selected ? Colors.green.shade50 : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: selected ? Colors.green : Colors.grey.shade300,
-                        width: selected ? 2 : 1,
+                        color: selected ? Colors.green : Colors.grey.shade200,
+                        width: selected ? 1.8 : 1,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(t.icon, size: 42, color: Colors.green.shade700),
+                        SquircleIcon(
+                          icon: t.icon,
+                          size: 56,
+                          gradientColors: AppGradients.cycle[i % AppGradients.cycle.length],
+                          selected: selected,
+                        ),
                         const SizedBox(height: 10),
                         Text(t.nameAr, style: const TextStyle(fontWeight: FontWeight.w600)),
                       ],

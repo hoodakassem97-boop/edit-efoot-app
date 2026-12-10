@@ -2,135 +2,84 @@ name: Build Edit efoot APK
 
 on:
   push:
-    branches: [ main ]
-  workflow_dispatch:
-
-permissions:
-  contents: read
+    branches: [ main, master ]
+  workflow_dispatch: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
-          channel: stable
-          cache: true
+          channel: 'stable'
 
-      - name: Fix lib layout
+      - name: Generate Android platform files
+        run: flutter create --platforms=android --project-name edit_efoot --org com.footedit .
+
+      - name: Set app display name
         run: |
-          find lib -type f -name '*.dart' > /tmp/darts.txt
-          while IFS= read -r f; do
-            [ "$f" = "lib/main.dart" ] && continue
-            dir=$(printf '%s\n' "$f" | tr '/' '\n' | grep -xE 'models|services|screens|widgets' | tail -n 1)
-            [ -z "$dir" ] && continue
-            target="lib/$dir/$(basename "$f")"
-            [ "$f" = "$target" ] && continue
-            mkdir -p "lib/$dir"
-            mv -f "$f" "$target"
-          done < /tmp/darts.txt
-          find lib -mindepth 2 -type d -empty -delete
-          find lib -maxdepth 2 -name '*.dart' | sort
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/android:label="[^"]*"/android:label="Edit efoot"/' "$MANIFEST" || true
 
-      - name: Create assets folder
-        run: mkdir -p assets/templates && touch assets/templates/.gitkeep
-
-      - name: Generate android folder
+      - name: Add required Android permissions
         run: |
-          flutter create --platforms=android --project-name edit_efoot --org com.footedit /tmp/scaffold
-          cp -a /tmp/scaffold/android ./android
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          python3 - "$MANIFEST" <<'PYEOF'
+          import sys
+          path = sys.argv[1]
+          with open(path, 'r', encoding='utf-8') as f:
+              content = f.read()
 
-      - name: Set app name, permissions and minSdk 24
-        run: |
-          python3 - <<'PY'
-          import pathlib, re
-          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-          s = re.sub(r'android:label="[^"]*"', 'android:label="Edit efoot"', s, count=1)
-          perms = [
-              "android.permission.INTERNET",
-              "android.permission.CAMERA",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.READ_EXTERNAL_STORAGE",
-              "android.permission.WRITE_EXTERNAL_STORAGE",
-              "android.permission.READ_MEDIA_IMAGES",
-              "android.permission.READ_MEDIA_VIDEO",
-              "android.permission.READ_MEDIA_AUDIO",
-          ]
-          block = "\n".join(f'    <uses-permission android:name="{x}"/>' for x in perms if x not in s)
+          permissions = """
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.INTERNET" />
+          """
+
           marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
-          if marker in s and block:
-              s = s.replace(marker, marker + "\n" + block, 1)
-          p.write_text(s, encoding="utf-8")
-          PY
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            [ -f "$f" ] || continue
-            sed -i -E 's/(minSdkVersion|minSdk)[[:space:]]*=?[[:space:]]*flutter\.minSdkVersion/minSdk = 24/' "$f"
-          done
+          if marker in content and 'android.permission.CAMERA' not in content:
+              content = content.replace(marker, marker + permissions)
+              with open(path, 'w', encoding='utf-8') as f:
+                  f.write(content)
+              print("Permissions added.")
+          else:
+              print("Marker not found or permissions already present; manifest left unchanged.")
+          PYEOF
 
-      # package_info_plus 9.x ships Kotlin metadata 2.2.0, which the Kotlin
-      # compiler that Flutter 3.27 scaffolds (1.8.x) cannot read: "Class
-      # 'kotlin.Unit' was compiled with an incompatible version of Kotlin".
-      # Move the Android Kotlin plugin to 2.1.10 for the app module.
-      - name: Bump Android Kotlin plugin
+      - name: Set minSdkVersion (required by video/ffmpeg plugins)
         run: |
-          set -euo pipefail
-          if [ -f android/settings.gradle ]; then
-            sed -i -E 's/(org\.jetbrains\.kotlin\.android" version )"[0-9][^"]*"/\1"2.1.10"/' android/settings.gradle
-            grep -n 'kotlin' android/settings.gradle || true
+          GRADLE_FILE="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' "$GRADLE_FILE" || true
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' "$GRADLE_FILE" || true
           fi
-          if [ -f android/settings.gradle.kts ]; then
-            sed -i -E 's/(org\.jetbrains\.kotlin\.android"\) version )"[0-9][^"]*"/\1"2.1.10"/' android/settings.gradle.kts
-            grep -n 'kotlin' android/settings.gradle.kts || true
-          fi
-          if [ -f android/build.gradle ]; then
-            sed -i -E 's/ext\.kotlin_version = .*/ext.kotlin_version = "2.1.10"/' android/build.gradle
-            grep -n 'kotlin_version' android/build.gradle || true
+          GRADLE_KTS="android/app/build.gradle.kts"
+          if [ -f "$GRADLE_KTS" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' "$GRADLE_KTS" || true
           fi
 
       - name: Install dependencies
         run: flutter pub get
 
-      # ffmpeg_kit_flutter_android 1.7.0 downloads its ffmpeg-kit AAR from a
-      # release URL that no longer exists (HTTP 404). curl -L writes that 9-byte
-      # error page into libs/ as the .aar, the plugin's useAar task publishes it,
-      # and the Java compile then fails with "cannot find symbol". Put a real
-      # full-gpl AAR (x264 + freetype/drawtext + libass/subtitles) in place first:
-      # the plugin skips its own broken download when the file is already there.
-      - name: Provide ffmpeg-kit AAR
-        run: |
-          set -euo pipefail
-          PLUGIN_DIR=$(find "$HOME/.pub-cache/hosted/pub.dev" -maxdepth 1 -type d -name 'ffmpeg_kit_flutter_android-*' | head -n 1)
-          test -n "$PLUGIN_DIR"
-          echo "plugin: $PLUGIN_DIR"
-          mkdir -p "$PLUGIN_DIR/android/libs"
-          AAR="$PLUGIN_DIR/android/libs/com.arthenica.ffmpegkit-flutter-7.0.aar"
-          curl -fL --retry 3 --retry-delay 5 -o "$AAR" \
-            https://github.com/sk3llo/ffmpeg_kit_flutter/releases/download/6.0.2/ffmpeg-kit-full-gpl-6.0.LTS.aar
-          ls -l "$AAR"
-          unzip -l "$AAR" > /dev/null
-          echo "AAR is a valid archive"
-
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload the APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: edit-efoot-apk
+          name: EditEfoot-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 30

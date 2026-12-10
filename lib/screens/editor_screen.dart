@@ -8,9 +8,14 @@ import '../models/platform_preset.dart';
 import '../services/ffmpeg_service.dart';
 import '../services/ai_service.dart';
 import '../services/settings_store.dart';
+import '../services/export_history_store.dart';
 import '../widgets/overlay_templates.dart';
+import '../widgets/squircle_icon.dart';
+import '../widgets/app_back_button.dart';
+import '../utils/navigation.dart';
 import 'templates_screen.dart';
 import 'settings_screen.dart';
+import 'effects_screen.dart';
 
 class EditorScreen extends StatefulWidget {
   final File videoFile;
@@ -27,6 +32,7 @@ class _EditorScreenState extends State<EditorScreen> {
   late File _currentFile;
   bool _isProcessing = false;
   String _statusMessage = '';
+  double _progress = 0; // 0..1 لو العملية بتدعم نسبة تقدم فعلية
 
   double _trimStart = 0;
   double _trimEnd = 0;
@@ -35,6 +41,9 @@ class _EditorScreenState extends State<EditorScreen> {
   OverlayTemplateType? _overlayType;
   String _overlayPrimary = '';
   String _overlaySecondary = '';
+
+  // سجل التراجع: كل خطوة بتعدل الفيديو بتحفظ النسخة اللي قبلها هنا
+  final List<File> _undoHistory = [];
 
   @override
   void initState() {
@@ -46,10 +55,23 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _initPlayer(File file) async {
     _controller = VideoPlayerController.file(file);
     await _controller.initialize();
+    _controller.addListener(_onPlayerChanged);
     setState(() {
       _videoDuration = _controller.value.duration.inMilliseconds / 1000;
       _trimEnd = _videoDuration;
     });
+  }
+
+  void _onPlayerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _togglePlayPause() {
+    if (_controller.value.isPlaying) {
+      _controller.pause();
+    } else {
+      _controller.play();
+    }
   }
 
   @override
@@ -58,26 +80,100 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
+  /// بتتسجل قبل أي عملية بتغيّر الفيديو عشان نقدر نرجع خطوة لو احتجنا
+  void _pushUndo() {
+    _undoHistory.add(_currentFile);
+    if (_undoHistory.length > 10) _undoHistory.removeAt(0);
+  }
+
+  Future<void> _undo() async {
+    if (_undoHistory.isEmpty) return;
+    final previous = _undoHistory.removeLast();
+    await _controller.pause();
+    await _controller.dispose();
+    _currentFile = previous;
+    await _initPlayer(_currentFile);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم التراجع لآخر خطوة ↩️')),
+    );
+  }
+
+  Future<void> _swapCurrentFile(String? newPath) async {
+    if (newPath == null) return;
+    await _controller.pause();
+    await _controller.dispose();
+    _currentFile = File(newPath);
+    await _initPlayer(_currentFile);
+  }
+
+  /// بتعرض رسالة فشل مع إمكانية مشاهدة لوج FFmpeg الحقيقي لو موجود
+  void _showFailure(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: FfmpegService.lastErrorLog == null
+            ? null
+            : SnackBarAction(
+                label: 'تفاصيل',
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => AlertDialog(
+                      title: const Text('تفاصيل الخطأ'),
+                      content: SingleChildScrollView(
+                        child: Text(
+                          FfmpegService.lastErrorLog ?? '',
+                          style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('إغلاق'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+  }
+
   Future<void> _applyTrim() async {
+    _pushUndo();
     setState(() {
       _isProcessing = true;
+      _progress = 0;
       _statusMessage = 'جاري قص الفيديو...';
     });
     final result = await FfmpegService.trim(
       inputPath: _currentFile.path,
       startSeconds: _trimStart,
       endSeconds: _trimEnd,
+      onProgress: (p) {
+        if (mounted) {
+          setState(() {
+            _progress = p;
+            _statusMessage = 'جاري قص الفيديو... ${(p * 100).toStringAsFixed(0)}%';
+          });
+        }
+      },
     );
     if (result != null) {
-      await _controller.pause();
-      await _controller.dispose();
-      _currentFile = File(result);
-      await _initPlayer(_currentFile);
+      await _swapCurrentFile(result);
+    } else {
+      _undoHistory.removeLast();
+      _showFailure('حصل خطأ أثناء القص');
     }
-    setState(() => _isProcessing = false);
+    if (mounted) setState(() => _isProcessing = false);
   }
 
   Future<void> _applyFitToPlatform() async {
+    _pushUndo();
     setState(() {
       _isProcessing = true;
       _statusMessage = 'جاري تحويل النسبة لمقاس ${widget.preset.labelAr}...';
@@ -87,18 +183,18 @@ class _EditorScreenState extends State<EditorScreen> {
       preset: widget.preset,
     );
     if (result != null) {
-      await _controller.pause();
-      await _controller.dispose();
-      _currentFile = File(result);
-      await _initPlayer(_currentFile);
+      await _swapCurrentFile(result);
+    } else {
+      _undoHistory.removeLast();
+      _showFailure('حصل خطأ أثناء تحويل النسبة');
     }
-    setState(() => _isProcessing = false);
+    if (mounted) setState(() => _isProcessing = false);
   }
 
   Future<void> _pickOverlayTemplate() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await pushSmooth<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const TemplatesScreen()),
+      const TemplatesScreen(),
     );
     if (result == null) return;
     setState(() {
@@ -107,7 +203,9 @@ class _EditorScreenState extends State<EditorScreen> {
       _overlaySecondary = result['secondary'] as String;
     });
 
+    // دمج النص الأساسي كنص فعلي داخل الفيديو عبر FFmpeg
     if (_overlayPrimary.isNotEmpty) {
+      _pushUndo();
       setState(() {
         _isProcessing = true;
         _statusMessage = 'جاري إضافة القالب...';
@@ -118,12 +216,103 @@ class _EditorScreenState extends State<EditorScreen> {
         position: 'bottom',
       );
       if (output != null) {
-        await _controller.pause();
-        await _controller.dispose();
-        _currentFile = File(output);
-        await _initPlayer(_currentFile);
+        await _swapCurrentFile(output);
+      } else {
+        _undoHistory.removeLast();
+        _showFailure('حصل خطأ أثناء إضافة القالب');
       }
-      setState(() => _isProcessing = false);
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _openEffects() async {
+    final result = await pushSmooth<Map<String, dynamic>>(
+      context,
+      EffectsScreen(videoDuration: _videoDuration),
+    );
+    if (result == null) return;
+
+    _pushUndo();
+    setState(() {
+      _isProcessing = true;
+      _progress = 0;
+      _statusMessage = 'جاري تطبيق التأثير...';
+    });
+
+    String? output;
+    try {
+      switch (result['action']) {
+        case 'filter':
+          output = await FfmpegService.applyFilter(
+            inputPath: _currentFile.path,
+            filterType: result['filterType'] as String,
+          );
+          break;
+        case 'speed':
+          output = await FfmpegService.changeSpeed(
+            inputPath: _currentFile.path,
+            speedFactor: result['factor'] as double,
+          );
+          break;
+        case 'music':
+          output = await FfmpegService.addBackgroundMusic(
+            inputPath: _currentFile.path,
+            musicPath: result['path'] as String,
+            musicVolume: result['volume'] as double,
+            keepOriginalAudio: result['keepOriginal'] as bool,
+          );
+          break;
+        case 'denoise':
+          output = await FfmpegService.reduceNoise(inputPath: _currentFile.path);
+          break;
+        case 'rotate':
+          output = await FfmpegService.rotateOrFlip(
+            inputPath: _currentFile.path,
+            mode: result['mode'] as String,
+          );
+          break;
+        case 'fade':
+          output = await FfmpegService.fadeInOut(
+            inputPath: _currentFile.path,
+            videoDurationSeconds: _videoDuration,
+            fadeInSeconds: result['fadeIn'] as double,
+            fadeOutSeconds: result['fadeOut'] as double,
+          );
+          break;
+        case 'removeSegment':
+          output = await FfmpegService.removeSegment(
+            inputPath: _currentFile.path,
+            cutStart: result['cutStart'] as double,
+            cutEnd: result['cutEnd'] as double,
+            totalDurationSeconds: _videoDuration,
+          );
+          break;
+        case 'watermark':
+          output = await FfmpegService.addWatermark(
+            inputPath: _currentFile.path,
+            imagePath: result['path'] as String,
+            position: result['position'] as String,
+            opacity: result['opacity'] as double,
+          );
+          break;
+        case 'stabilize':
+          output = await FfmpegService.stabilize(inputPath: _currentFile.path);
+          break;
+      }
+
+      if (output == null) throw Exception('فشل تطبيق التأثير');
+
+      await _swapCurrentFile(output);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تطبيق التأثير بنجاح ✅')),
+      );
+    } catch (e) {
+      if (_undoHistory.isNotEmpty) _undoHistory.removeLast();
+      _showFailure('حصل خطأ: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
@@ -135,7 +324,10 @@ class _EditorScreenState extends State<EditorScreen> {
         builder: (_) => AlertDialog(
           title: const Text('محتاج مفتاح API'),
           content: const Text(
-            'ميزات الذكاء الاصطناعي محتاجة مفتاح OpenAI API. تحب تروح لصفحة الإعدادات تضيفه دلوقتي؟',
+            'ميزات الذكاء الاصطناعي (الترجمة التلقائية واقتراح النصوص) بتشتغل عن طريق '
+            'حساب OpenAI بتاعك إنت. التطبيق مبيجيش بمفتاح جاهز لأسباب أمان وخصوصية — '
+            'كل مستخدم بيستخدم حسابه هو ويتحاسب حسب استهلاكه فقط. تحب تروح لصفحة '
+            'الإعدادات تضيف مفتاحك دلوقتي؟',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
@@ -144,16 +336,19 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
       );
       if (go == true && mounted) {
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+        await pushSmooth(context, const SettingsScreen());
         return SettingsStore.getApiKey();
       }
       return null;
     }
     return key;
-  }  Future<void> _generateAiCaptions() async {
+  }
+
+  Future<void> _generateAiCaptions() async {
     final apiKey = await _requireApiKey();
     if (apiKey == null) return;
 
+    _pushUndo();
     setState(() {
       _isProcessing = true;
       _statusMessage = 'جاري استخراج الصوت...';
@@ -180,20 +375,15 @@ class _EditorScreenState extends State<EditorScreen> {
       );
       if (output == null) throw Exception('فشل دمج الترجمة مع الفيديو');
 
-      await _controller.pause();
-      await _controller.dispose();
-      _currentFile = File(output);
-      await _initPlayer(_currentFile);
+      await _swapCurrentFile(output);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إضافة الترجمة التلقائية بنجاح ✅')),
       );
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('حصل خطأ: $e')),
-      );
+      if (_undoHistory.isNotEmpty) _undoHistory.removeLast();
+      _showFailure('حصل خطأ: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -252,6 +442,7 @@ class _EditorScreenState extends State<EditorScreen> {
       );
       if (confirmed != true) return;
 
+      _pushUndo();
       setState(() {
         _isProcessing = true;
         _statusMessage = 'جاري دمج النص مع الفيديو...';
@@ -262,16 +453,13 @@ class _EditorScreenState extends State<EditorScreen> {
         position: 'top',
       );
       if (output != null) {
-        await _controller.pause();
-        await _controller.dispose();
-        _currentFile = File(output);
-        await _initPlayer(_currentFile);
+        await _swapCurrentFile(output);
+      } else {
+        _undoHistory.removeLast();
+        _showFailure('فشل دمج النص مع الفيديو');
       }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('حصل خطأ: $e')),
-      );
+      _showFailure('حصل خطأ: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -280,23 +468,31 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _exportAndSave() async {
     setState(() {
       _isProcessing = true;
+      _progress = 0;
       _statusMessage = 'جاري التصدير النهائي بجودة عالية...';
     });
     final fileName = 'footedit_${DateTime.now().millisecondsSinceEpoch}';
     final finalPath = await FfmpegService.exportFinal(
       inputPath: _currentFile.path,
       fileName: fileName,
+      videoDurationSeconds: _videoDuration,
+      onProgress: (p) {
+        if (mounted) {
+          setState(() {
+            _progress = p;
+            _statusMessage = 'جاري التصدير... ${(p * 100).toStringAsFixed(0)}%';
+          });
+        }
+      },
     );
-    setState(() => _isProcessing = false);
+    if (mounted) setState(() => _isProcessing = false);
 
     if (finalPath == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدث خطأ أثناء التصدير')),
-      );
+      _showFailure('حدث خطأ أثناء التصدير');
       return;
     }
 
+    await ExportHistoryStore.add(finalPath);
     await GallerySaver.saveVideo(finalPath);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -331,15 +527,18 @@ class _EditorScreenState extends State<EditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: Text('المحرر — ${widget.preset.labelAr}'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.undo_rounded),
+            tooltip: 'تراجع',
+            onPressed: _undoHistory.isEmpty || _isProcessing ? null : _undo,
+          ),
+          IconButton(
             icon: const Icon(Icons.auto_awesome),
             tooltip: 'إعدادات الذكاء الاصطناعي',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: () => pushSmooth(context, const SettingsScreen()),
           ),
         ],
       ),
@@ -351,12 +550,28 @@ class _EditorScreenState extends State<EditorScreen> {
               children: [
                 Container(color: Colors.black),
                 if (_controller.value.isInitialized)
-                  AspectRatio(
-                    aspectRatio: _controller.value.aspectRatio,
-                    child: VideoPlayer(_controller),
+                  GestureDetector(
+                    onTap: _togglePlayPause,
+                    child: AspectRatio(
+                      aspectRatio: _controller.value.aspectRatio,
+                      child: VideoPlayer(_controller),
+                    ),
                   )
                 else
                   const CircularProgressIndicator(),
+                if (_controller.value.isInitialized && !_controller.value.isPlaying)
+                  GestureDetector(
+                    onTap: _togglePlayPause,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: Colors.black45,
+                        borderRadius: BorderRadius.circular(32),
+                      ),
+                      child: const Icon(Icons.play_arrow, color: Colors.white, size: 40),
+                    ),
+                  ),
                 if (_overlayType != null)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -374,7 +589,14 @@ class _EditorScreenState extends State<EditorScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(color: Colors.white),
+                          SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              value: _progress > 0 ? _progress : null,
+                            ),
+                          ),
                           const SizedBox(height: 12),
                           Text(_statusMessage, style: const TextStyle(color: Colors.white)),
                         ],
@@ -405,35 +627,51 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
             ),
           SizedBox(
-            height: 90,
+            height: 96,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                _ToolButton(icon: Icons.content_cut, label: 'قص', onTap: _isProcessing ? null : _applyTrim),
                 _ToolButton(
-                  icon: Icons.aspect_ratio,
+                  icon: Icons.content_cut_rounded,
+                  label: 'قص',
+                  gradientColors: AppGradients.blue,
+                  onTap: _isProcessing ? null : _applyTrim,
+                ),
+                _ToolButton(
+                  icon: Icons.aspect_ratio_rounded,
                   label: 'تحويل النسبة',
+                  gradientColors: AppGradients.purple,
                   onTap: _isProcessing ? null : _applyFitToPlatform,
                 ),
                 _ToolButton(
-                  icon: Icons.dashboard_customize,
+                  icon: Icons.dashboard_customize_rounded,
                   label: 'قوالب',
+                  gradientColors: AppGradients.orange,
                   onTap: _isProcessing ? null : _pickOverlayTemplate,
                 ),
                 _ToolButton(
-                  icon: Icons.subtitles,
+                  icon: Icons.auto_fix_high_rounded,
+                  label: 'فلاتر وتأثيرات',
+                  gradientColors: AppGradients.pink,
+                  onTap: _isProcessing ? null : _openEffects,
+                ),
+                _ToolButton(
+                  icon: Icons.subtitles_rounded,
                   label: 'ترجمة AI',
+                  gradientColors: AppGradients.teal,
                   onTap: _isProcessing ? null : _generateAiCaptions,
                 ),
                 _ToolButton(
-                  icon: Icons.psychology,
+                  icon: Icons.psychology_rounded,
                   label: 'اقتراح نص AI',
+                  gradientColors: AppGradients.indigo,
                   onTap: _isProcessing ? null : _suggestAiBannerText,
                 ),
                 _ToolButton(
-                  icon: Icons.file_download_done,
+                  icon: Icons.file_download_done_rounded,
                   label: 'تصدير وحفظ',
+                  gradientColors: AppGradients.green,
                   onTap: _isProcessing ? null : _exportAndSave,
                   highlight: true,
                 ),
@@ -451,42 +689,51 @@ class _ToolButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool highlight;
+  final List<Color> gradientColors;
 
   const _ToolButton({
     required this.icon,
     required this.label,
     required this.onTap,
+    required this.gradientColors,
     this.highlight = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final disabled = onTap == null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 84,
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: highlight ? Colors.green.shade600 : Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: highlight ? Colors.white : Colors.black87),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: highlight ? Colors.white : Colors.black87,
-                ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Opacity(
+            opacity: disabled ? 0.45 : 1,
+            child: Container(
+              width: 80,
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SquircleIcon(
+                    icon: icon,
+                    size: 52,
+                    gradientColors: gradientColors,
+                    iconSize: 24,
+                    selected: highlight,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: const TextStyle(fontSize: 10, color: Colors.black87, fontWeight: FontWeight.w600),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

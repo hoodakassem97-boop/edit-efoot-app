@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/settings_store.dart';
+import '../services/cache_cleaner.dart';
+import '../widgets/app_back_button.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,11 +13,32 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _controller = TextEditingController();
   bool _hasKey = false;
+  double _cacheSizeMb = 0;
+  bool _clearingCache = false;
 
   @override
   void initState() {
     super.initState();
     _loadKey();
+    _loadCacheSize();
+  }
+
+  Future<void> _loadCacheSize() async {
+    final size = await CacheCleaner.currentCacheSizeMb();
+    if (mounted) setState(() => _cacheSizeMb = size);
+  }
+
+  Future<void> _clearCache() async {
+    setState(() => _clearingCache = true);
+    final freed = await CacheCleaner.clear();
+    if (!mounted) return;
+    setState(() {
+      _clearingCache = false;
+      _cacheSizeMb = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تم تفضية ${freed.toStringAsFixed(1)} ميجا ✅')),
+    );
   }
 
   Future<void> _loadKey() async {
@@ -44,7 +67,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('إعدادات الذكاء الاصطناعي')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('إعدادات الذكاء الاصطناعي'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
