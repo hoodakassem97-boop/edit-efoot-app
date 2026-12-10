@@ -28,7 +28,7 @@ class FootEditApp extends StatelessWidget {
         ),
         // انتقال سلس بين الشاشات في كل التطبيق (زي iOS) حتى لو استخدمنا
         // MaterialPageRoute في أي مكان
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
