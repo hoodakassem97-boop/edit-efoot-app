@@ -16,6 +16,7 @@ import '../utils/navigation.dart';
 import 'templates_screen.dart';
 import 'settings_screen.dart';
 import 'effects_screen.dart';
+import 'player_card_screen.dart';
 
 class EditorScreen extends StatefulWidget {
   final File videoFile;
@@ -314,6 +315,34 @@ class _EditorScreenState extends State<EditorScreen> {
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
+  }
+
+  Future<void> _openPlayerCard() async {
+    final result = await pushSmooth<Map<String, dynamic>>(
+      context,
+      PlayerCardScreen(videoDuration: _videoDuration),
+    );
+    if (result == null) return;
+
+    _pushUndo();
+    setState(() {
+      _isProcessing = true;
+      _statusMessage = 'جاري إضافة الكارت...';
+    });
+    final output = await FfmpegService.addTimedOverlay(
+      inputPath: _currentFile.path,
+      overlayImagePath: result['imagePath'] as String,
+      position: result['position'] as String,
+      startSeconds: result['start'] as double,
+      endSeconds: result['end'] as double,
+    );
+    if (output != null) {
+      await _swapCurrentFile(output);
+    } else {
+      if (_undoHistory.isNotEmpty) _undoHistory.removeLast();
+      _showFailure('فشل إضافة الكارت للفيديو');
+    }
+    if (mounted) setState(() => _isProcessing = false);
   }
 
   Future<String?> _requireApiKey() async {
@@ -655,6 +684,12 @@ class _EditorScreenState extends State<EditorScreen> {
                   label: 'فلاتر وتأثيرات',
                   gradientColors: AppGradients.pink,
                   onTap: _isProcessing ? null : _openEffects,
+                ),
+                _ToolButton(
+                  icon: Icons.badge_rounded,
+                  label: 'كارت لاعب/مدرب',
+                  gradientColors: AppGradients.yellow,
+                  onTap: _isProcessing ? null : _openPlayerCard,
                 ),
                 _ToolButton(
                   icon: Icons.subtitles_rounded,

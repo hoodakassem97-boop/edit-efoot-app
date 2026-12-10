@@ -7,6 +7,7 @@ import '../utils/navigation.dart';
 import '../widgets/squircle_icon.dart';
 import 'editor_screen.dart';
 import 'exports_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -62,6 +63,66 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => pushSmooth(context, const ExportsScreen()),
           ),
         ],
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                child: Row(
+                  children: [
+                    const SquircleIcon(
+                      icon: Icons.sports_soccer,
+                      size: 48,
+                      gradientColors: AppGradients.green,
+                      iconSize: 24,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Edit efoot',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.home_rounded),
+                title: const Text('الرئيسية'),
+                onTap: () => Navigator.pop(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.video_library_outlined),
+                title: const Text('الفيديوهات المُصدَّرة'),
+                onTap: () {
+                  Navigator.pop(context);
+                  pushSmooth(context, const ExportsScreen());
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.auto_awesome),
+                title: const Text('إعدادات الذكاء الاصطناعي'),
+                onTap: () {
+                  Navigator.pop(context);
+                  pushSmooth(context, const SettingsScreen());
+                },
+              ),
+              const Spacer(),
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'الإصدار 1.0 — تطبيق مونتاج فيديوهات شخصي',
+                  style: TextStyle(color: Colors.grey, fontSize: 11),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: SafeArea(
         child: Padding(

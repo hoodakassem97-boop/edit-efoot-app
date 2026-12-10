@@ -205,6 +205,37 @@ class FfmpegService {
     return ok ? output : null;
   }
 
+  /// دمج صورة (كارت لاعب/مدرب صممه المستخدم بصورته الخاصة) فوق الفيديو
+  /// في فترة زمنية محددة بس (مش طول الفيديو كله زي الواترمارك)
+  static Future<String?> addTimedOverlay({
+    required String inputPath,
+    required String overlayImagePath,
+    String position = 'bottomLeft',
+    required double startSeconds,
+    required double endSeconds,
+  }) async {
+    final output = await _newOutputPath('card');
+    String xy;
+    switch (position) {
+      case 'topLeft':
+        xy = 'x=20:y=20';
+        break;
+      case 'topRight':
+        xy = 'x=main_w-overlay_w-20:y=20';
+        break;
+      case 'bottomRight':
+        xy = 'x=main_w-overlay_w-20:y=main_h-overlay_h-20';
+        break;
+      default:
+        xy = 'x=20:y=main_h-overlay_h-20';
+    }
+    final cmd = '-y -i "$inputPath" -i "$overlayImagePath" -filter_complex '
+        '"[0:v][1:v]overlay=$xy:enable=\'between(t,$startSeconds,$endSeconds)\'" '
+        '-c:a copy "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
   /// استخراج الصوت من الفيديو كملف wav (مطلوب لإرساله لخدمة التفريغ الصوتي)
   static Future<String?> extractAudio({required String inputPath}) async {
     final dir = await getTemporaryDirectory();
