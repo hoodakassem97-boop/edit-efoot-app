@@ -26,14 +26,6 @@ class FootEditApp extends StatelessWidget {
           centerTitle: true,
           surfaceTintColor: Colors.transparent,
         ),
-        // انتقال سلس بين الشاشات في كل التطبيق (زي iOS) حتى لو استخدمنا
-        // MaterialPageRoute في أي مكان
-        pageTransitionsTheme: PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
-        ),
       ),
       home: const Directionality(
         textDirection: TextDirection.rtl,
