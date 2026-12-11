@@ -304,13 +304,27 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
   }
 
   Widget _buildAudioLibraryTab() {
-    const moods = {'chill': 'هادئة', 'epic': 'ملحمية', 'upbeat': 'حماسية'};
+    const moods = {
+      'chill': 'هادئة',
+      'epic': 'ملحمية',
+      'upbeat': 'حماسية',
+      'dramatic': 'درامية/توتر',
+      'victory': 'احتفال/فوز',
+      'sad': 'حزينة',
+    };
     const sfxTypes = {
       'whoosh': 'ووش (حركة سريعة)',
       'pop': 'بوب',
       'impact': 'ارتطام',
       'drumroll': 'دفوف تشويق',
       'click': 'كليك',
+      'whistle': 'صافرة حكم',
+      'crowdCheer': 'هتاف جمهور',
+      'crowdBoo': 'استهجان جمهور',
+      'goalHorn': 'بوق هدف',
+      'cardAlert': 'تنبيه كارت',
+      'beep': 'بيب عدّاد',
+      'suspenseRiser': 'توتر صاعد',
     };
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),

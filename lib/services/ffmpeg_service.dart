@@ -479,7 +479,9 @@ class FfmpegService {
   /// توليد مؤثر صوتي (SFX) محليًا بدون إنترنت باستخدام مولدات FFmpeg الصوتية —
   /// حقوق استخدام حرة بالكامل لأنه مُصنَّع وليس مُسجَّل من مصدر خارجي
   static Future<String?> generateSfx({
-    required String type, // whoosh | pop | impact | drumroll | click
+    // whoosh | pop | impact | drumroll | click | whistle | crowdCheer |
+    // crowdBoo | goalHorn | cardAlert | beep | suspenseRiser
+    required String type,
   }) async {
     final dir = await getTemporaryDirectory();
     final ts = DateTime.now().millisecondsSinceEpoch;
@@ -503,6 +505,44 @@ class FfmpegService {
         filterComplex = '-f lavfi -i "anoisesrc=d=1.2:c=white:a=0.5" '
             '-af "tremolo=f=18:d=0.9,afade=t=in:d=0.05,afade=t=out:st=1.0:d=0.2,volume=2"';
         break;
+      case 'whistle':
+        // صافرة حكم — نغمة حادة مع اهتزاز سريع (trill) زي الصافرة الحقيقية
+        filterComplex = '-f lavfi -i "sine=f=2800:d=0.5" '
+            '-af "tremolo=f=25:d=0.6,afade=t=in:d=0.02,afade=t=out:st=0.4:d=0.1,volume=3"';
+        break;
+      case 'crowdCheer':
+        // هتاف وتصفيق جمهور — نويز مُشكَّل بحزمة ترددية واسعة
+        filterComplex = '-f lavfi -i "anoisesrc=d=3:c=white:a=0.6" '
+            '-af "bandpass=f=1200:width_type=h:w=2400,afade=t=in:d=0.6,afade=t=out:st=2.3:d=0.7,volume=2.2"';
+        break;
+      case 'crowdBoo':
+        // استهجان الجمهور — نويز منخفض مع اهتزاز بطيء
+        filterComplex = '-f lavfi -i "anoisesrc=d=2.5:c=brown:a=0.7" '
+            '-af "bandpass=f=350:width_type=h:w=500,tremolo=f=3:d=0.4,afade=t=in:d=0.4,afade=t=out:st=2.0:d=0.5,volume=2.5"';
+        break;
+      case 'goalHorn':
+        // بوق هدف — نغمتين متداخلتين باهتزاز زي بوق الاستاد
+        filterComplex = '-f lavfi -i "sine=f=300:d=1.2" -f lavfi -i "sine=f=450:d=1.2" '
+            '-filter_complex "[0:a]volume=0.6[a0];[1:a]volume=0.5[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,tremolo=f=6:d=0.4,'
+            'afade=t=in:d=0.05,afade=t=out:st=1.0:d=0.2,volume=3"';
+        break;
+      case 'cardAlert':
+        // نغمة تنبيه قصيرة لكارت أصفر/أحمر
+        filterComplex = '-f lavfi -i "sine=f=200:d=0.35" -f lavfi -i "sine=f=250:d=0.35" '
+            '-filter_complex "[0:a]volume=0.6[a0];[1:a]volume=0.6[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,afade=t=in:d=0.01,afade=t=out:st=0.2:d=0.15,volume=3.5"';
+        break;
+      case 'beep':
+        // بيب عدّاد تنازلي
+        filterComplex = '-f lavfi -i "sine=f=1000:d=0.15" '
+            '-af "afade=t=out:st=0.1:d=0.05,volume=2.5"';
+        break;
+      case 'suspenseRiser':
+        // توتر/تشويق صاعد قبل لحظة حاسمة
+        filterComplex = '-f lavfi -i "anoisesrc=d=2:c=pink:a=0.5" '
+            '-af "tremolo=f=10:d=0.5,bandpass=f=1800:width_type=h:w=1600,afade=t=in:d=1.8,volume=2.0"';
+        break;
       default: // click
         filterComplex = '-f lavfi -i "sine=f=1500:d=0.04" '
             '-af "afade=t=out:st=0.01:d=0.03,volume=2.5"';
@@ -515,7 +555,7 @@ class FfmpegService {
   /// توليد موسيقى خلفية بسيطة (حرة الاستخدام 100%) محليًا بدون إنترنت —
   /// مكوّنة من نغمات متراكبة حسب المزاج المطلوب، بديل مؤقت لمكتبة موسيقى مرخّصة
   static Future<String?> generateMusic({
-    required String mood, // chill | epic | upbeat
+    required String mood, // chill | epic | upbeat | dramatic | victory | sad
     double durationSeconds = 20,
   }) async {
     final dir = await getTemporaryDirectory();
@@ -537,6 +577,31 @@ class FfmpegService {
             '-filter_complex "[0:a]volume=0.4[a0];[1:a]volume=0.3[a1];'
             '[a0][a1]amix=inputs=2:duration=longest,'
             'tremolo=f=4:d=0.5,highpass=f=150"';
+        break;
+      case 'dramatic':
+        // توتر درامي منخفض — مناسب قبل لحظة حاسمة أو أثناء إعادة مشاهدة لقطة
+        filterComplex = '-f lavfi -i "sine=f=98:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=147:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.55[a0];[1:a]volume=0.3[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,'
+            'tremolo=f=0.3:d=0.4,aecho=0.8:0.8:60:0.35,lowpass=f=3000"';
+        break;
+      case 'victory':
+        // موسيقى انتصار/احتفال — نغمات متصاعدة حيوية لمقاطع الفوز والأهداف
+        filterComplex = '-f lavfi -i "sine=f=392:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=523:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=659:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.35[a0];[1:a]volume=0.3[a1];[2:a]volume=0.25[a2];'
+            '[a0][a1][a2]amix=inputs=3:duration=longest,'
+            'tremolo=f=5:d=0.3,highpass=f=120"';
+        break;
+      case 'sad':
+        // موسيقى حزينة/هادئة — مناسبة لمقاطع الخسارة أو اللحظات العاطفية
+        filterComplex = '-f lavfi -i "sine=f=196:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=233:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.3[a0];[1:a]volume=0.2[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,'
+            'aecho=0.8:0.9:90:0.5,lowpass=f=1800"';
         break;
       default: // chill
         filterComplex = '-f lavfi -i "sine=f=220:d=$durationSeconds" '
