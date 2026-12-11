@@ -13,7 +13,7 @@ dependencies:
 
   # اختيار واستيراد الفيديو
   image_picker: ^1.0.7
-  file_picker: ^8.0.0+1
+  file_picker: ^13.3.2
 
   # تشغيل ومعاينة الفيديو
   video_player: ^2.9.1
