@@ -8,6 +8,7 @@ import '../widgets/squircle_icon.dart';
 import 'editor_screen.dart';
 import 'exports_screen.dart';
 import 'settings_screen.dart';
+import 'image_editor_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -104,6 +105,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.image_rounded),
+                title: const Text('محرر الصور'),
+                onTap: () {
+                  Navigator.pop(context);
+                  pushSmooth(context, const ImageEditorScreen());
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.auto_awesome),
                 title: const Text('إعدادات الذكاء الاصطناعي'),
                 onTap: () {
@@ -113,10 +122,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const Spacer(),
               const Padding(
-                padding: EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
                 child: Text(
                   'الإصدار 1.0 — تطبيق مونتاج فيديوهات شخصي',
                   style: TextStyle(color: Colors.grey, fontSize: 11),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: Text(
+                  'Mahmoud Mossad Kassem',
+                  style: TextStyle(color: Colors.black26, fontSize: 9),
                   textAlign: TextAlign.center,
                 ),
               ),

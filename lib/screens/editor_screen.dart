@@ -13,6 +13,7 @@ import '../widgets/overlay_templates.dart';
 import '../widgets/squircle_icon.dart';
 import '../widgets/app_back_button.dart';
 import '../utils/navigation.dart';
+import '../widgets/tool_sheet.dart';
 import 'templates_screen.dart';
 import 'settings_screen.dart';
 import 'effects_screen.dart';
@@ -194,7 +195,7 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _pickOverlayTemplate() async {
-    final result = await pushSmooth<Map<String, dynamic>>(
+    final result = await showToolSheet<Map<String, dynamic>>(
       context,
       const TemplatesScreen(),
     );
@@ -228,11 +229,9 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _openEffects() async {
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EffectsScreen(videoDuration: _videoDuration),
+    final result = await showToolSheet<Map<String, dynamic>>(
+      context,
+      EffectsScreen(videoDuration: _videoDuration),
     );
     if (result == null) return;
 
@@ -321,7 +320,7 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _openPlayerCard() async {
-    final result = await pushSmooth<Map<String, dynamic>>(
+    final result = await showToolSheet<Map<String, dynamic>>(
       context,
       PlayerCardScreen(videoDuration: _videoDuration),
     );
@@ -349,11 +348,9 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _openExtras() async {
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ExtrasScreen(videoDuration: _videoDuration),
+    final result = await showToolSheet<Map<String, dynamic>>(
+      context,
+      ExtrasScreen(videoDuration: _videoDuration),
     );
     if (result == null) return;
 

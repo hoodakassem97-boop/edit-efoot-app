@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import '../widgets/app_back_button.dart';
 import '../widgets/squircle_icon.dart';
+import '../widgets/tool_sheet.dart';
 
 /// شاشة "كارت لاعب / مدرب": تصميم فاضي من التطبيق، والمستخدم هو اللي بيحط
 /// فيه أي صورة من معرض هاتفه (مش التطبيق اللي بيجيب صور لاعبين من مكان تاني)
@@ -77,12 +77,9 @@ class _PlayerCardScreenState extends State<PlayerCardScreen> {
   @override
   Widget build(BuildContext context) {
     final d = widget.videoDuration;
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: const Text('كارت لاعب / مدرب'),
-      ),
-      body: SingleChildScrollView(
+    return ToolSheet(
+      title: 'كارت لاعب / مدرب',
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

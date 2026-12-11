@@ -262,52 +262,46 @@ class FfmpegService {
   }
 
   /// فلاتر لونية جاهزة (أبيض وأسود، فينتاج، دافئ، بارد، سينمائي، سيبيا، حيوي)
+  /// نفس سلسلة فلاتر الألوان، كمتغير عام تقدر تستخدمه على فيديو أو صورة
+  static String filterVf(String filterType) {
+    switch (filterType) {
+      case 'bw':
+        return 'hue=s=0,eq=contrast=1.1';
+      case 'vintage':
+        return 'curves=preset=vintage,eq=saturation=0.8:contrast=1.05';
+      case 'warm':
+        return 'colorbalance=rs=0.15:gs=0.05:bs=-0.15:rm=0.1:bm=-0.1,eq=saturation=1.1';
+      case 'cool':
+        return 'colorbalance=rs=-0.12:bs=0.18:rm=-0.08:bm=0.12,eq=saturation=1.05';
+      case 'cinematic':
+        return 'eq=contrast=1.15:brightness=-0.03:saturation=0.9,'
+            'drawbox=y=0:h=ih*0.12:w=iw:color=black@1:t=fill,'
+            'drawbox=y=ih*0.88:h=ih*0.12:w=iw:color=black@1:t=fill';
+      case 'sepia':
+        return 'colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131:0';
+      case 'vivid':
+        return 'eq=saturation=1.4:contrast=1.1:brightness=0.01';
+      case 'glitch':
+        // إزاحة قنوات الألوان (أحمر/أزرق) + نويز خفيف لمظهر الجليتش الرقمي
+        return 'rgbashift=rh=6:bh=-6:rv=2,noise=alls=12:allf=t+u,eq=contrast=1.08';
+      case 'vhs':
+        // مظهر شريط VHS قديم: نويز + انخفاض تشبع + خطوط مسح + بهتان لوني
+        return 'eq=saturation=0.75:contrast=0.95:brightness=0.02,'
+            'noise=alls=18:allf=t,chromashift=cbh=3:crh=-3';
+      case 'dream':
+        // توهج حالم ناعم
+        return 'gblur=sigma=1.2,eq=brightness=0.03:saturation=1.15:contrast=0.95';
+      default:
+        return 'eq=contrast=1.0';
+    }
+  }
+
   static Future<String?> applyFilter({
     required String inputPath,
     required String filterType, // bw | vintage | warm | cool | cinematic | sepia | vivid
   }) async {
     final output = await _newOutputPath('filter_$filterType');
-    String vf;
-    switch (filterType) {
-      case 'bw':
-        vf = 'hue=s=0,eq=contrast=1.1';
-        break;
-      case 'vintage':
-        vf = 'curves=preset=vintage,eq=saturation=0.8:contrast=1.05';
-        break;
-      case 'warm':
-        vf = 'colorbalance=rs=0.15:gs=0.05:bs=-0.15:rm=0.1:bm=-0.1,eq=saturation=1.1';
-        break;
-      case 'cool':
-        vf = 'colorbalance=rs=-0.12:bs=0.18:rm=-0.08:bm=0.12,eq=saturation=1.05';
-        break;
-      case 'cinematic':
-        vf = 'eq=contrast=1.15:brightness=-0.03:saturation=0.9,'
-            'drawbox=y=0:h=ih*0.12:w=iw:color=black@1:t=fill,'
-            'drawbox=y=ih*0.88:h=ih*0.12:w=iw:color=black@1:t=fill';
-        break;
-      case 'sepia':
-        vf = 'colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131:0';
-        break;
-      case 'vivid':
-        vf = 'eq=saturation=1.4:contrast=1.1:brightness=0.01';
-        break;
-      case 'glitch':
-        // إزاحة قنوات الألوان (أحمر/أزرق) + نويز خفيف لمظهر الجليتش الرقمي
-        vf = 'rgbashift=rh=6:bh=-6:rv=2,noise=alls=12:allf=t+u,eq=contrast=1.08';
-        break;
-      case 'vhs':
-        // مظهر شريط VHS قديم: نويز + انخفاض تشبع + خطوط مسح + بهتان لوني
-        vf = 'eq=saturation=0.75:contrast=0.95:brightness=0.02,'
-            'noise=alls=18:allf=t,chromashift=cbh=3:crh=-3';
-        break;
-      case 'dream':
-        // توهج حالم ناعم
-        vf = 'gblur=sigma=1.2,eq=brightness=0.03:saturation=1.15:contrast=0.95';
-        break;
-      default:
-        vf = 'eq=contrast=1.0';
-    }
+    final vf = filterVf(filterType);
     final cmd = '-y -i "$inputPath" -vf "$vf" -c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
@@ -637,6 +631,133 @@ class FfmpegService {
       totalDurationSeconds: videoDurationSeconds,
       onProgress: onProgress,
     );
+    return ok ? output : null;
+  }
+
+  // ---------------------------------------------------------------------
+  // أدوات معالجة الصور الثابتة (محرر الصور المنفصل عن مونتاج الفيديو)
+  // ---------------------------------------------------------------------
+
+  static Future<String> _newImagePath(String suffix, {String ext = 'png'}) async {
+    final dir = await getTemporaryDirectory();
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    return '${dir.path}/footedit_img_${ts}_$suffix.$ext';
+  }
+
+  /// تطبيق أي سلسلة فلاتر FFmpeg على صورة ثابتة (مرن: فلاتر، تدوير، نص... إلخ)
+  static Future<String?> processImage({
+    required String inputPath,
+    required String vf,
+    String suffix = 'edit',
+  }) async {
+    final output = await _newImagePath(suffix);
+    final cmd = '-y -i "$inputPath" -vf "$vf" "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// فلتر لوني على صورة (بيستخدم نفس مكتبة الفلاتر المستخدمة في الفيديو)
+  static Future<String?> applyImageFilter({
+    required String inputPath,
+    required String filterType,
+  }) async {
+    return processImage(inputPath: inputPath, vf: filterVf(filterType), suffix: 'filter');
+  }
+
+  /// تدوير أو قلب صورة
+  static Future<String?> rotateOrFlipImage({
+    required String inputPath,
+    required String mode, // rotate90cw | rotate90ccw | rotate180 | flipH | flipV
+  }) async {
+    String vf;
+    switch (mode) {
+      case 'rotate90cw':
+        vf = 'transpose=1';
+        break;
+      case 'rotate90ccw':
+        vf = 'transpose=2';
+        break;
+      case 'rotate180':
+        vf = 'transpose=2,transpose=2';
+        break;
+      case 'flipH':
+        vf = 'hflip';
+        break;
+      case 'flipV':
+        vf = 'vflip';
+        break;
+      default:
+        vf = 'null';
+    }
+    return processImage(inputPath: inputPath, vf: vf, suffix: 'rotate');
+  }
+
+  /// ضبط السطوع/التباين/التشبع يدويًا على صورة (قيم من -1 إلى 1 تقريبًا، و0 = بدون تغيير)
+  static Future<String?> adjustImage({
+    required String inputPath,
+    double brightness = 0,
+    double contrast = 1,
+    double saturation = 1,
+  }) async {
+    final vf = 'eq=brightness=${brightness.toStringAsFixed(2)}:'
+        'contrast=${contrast.toStringAsFixed(2)}:'
+        'saturation=${saturation.toStringAsFixed(2)}';
+    return processImage(inputPath: inputPath, vf: vf, suffix: 'adjust');
+  }
+
+  /// إضافة نص فوق صورة
+  static Future<String?> addImageText({
+    required String inputPath,
+    required String text,
+    String fontColor = 'white',
+    int fontSize = 64,
+    String position = 'bottom', // top | center | bottom
+  }) async {
+    final safeText = text.replaceAll("'", r"\'").replaceAll(':', r'\:');
+    String yExpr;
+    switch (position) {
+      case 'top':
+        yExpr = '80';
+        break;
+      case 'center':
+        yExpr = '(h-text_h)/2';
+        break;
+      default:
+        yExpr = 'h-th-80';
+    }
+    final vf = "drawtext=text='$safeText':fontcolor=$fontColor:fontsize=$fontSize:"
+        "borderw=3:bordercolor=black:x=(w-text_w)/2:y=$yExpr";
+    return processImage(inputPath: inputPath, vf: vf, suffix: 'text');
+  }
+
+  /// دمج ستيكر/إيموجي (صورة PNG شفافة) فوق صورة تانية في مكان محدد
+  static Future<String?> addImageSticker({
+    required String inputPath,
+    required String stickerPath,
+    String position = 'bottomRight',
+    int widthPx = 160,
+  }) async {
+    String xy;
+    switch (position) {
+      case 'topLeft':
+        xy = 'x=20:y=20';
+        break;
+      case 'topRight':
+        xy = 'x=main_w-overlay_w-20:y=20';
+        break;
+      case 'bottomLeft':
+        xy = 'x=20:y=main_h-overlay_h-20';
+        break;
+      case 'center':
+        xy = 'x=(main_w-overlay_w)/2:y=(main_h-overlay_h)/2';
+        break;
+      default:
+        xy = 'x=main_w-overlay_w-20:y=main_h-overlay_h-20';
+    }
+    final output = await _newImagePath('sticker');
+    final cmd = '-y -i "$inputPath" -i "$stickerPath" -filter_complex '
+        '"[1:v]scale=$widthPx:-1[wm];[0:v][wm]overlay=$xy" "$output"';
+    final ok = await _exec(cmd);
     return ok ? output : null;
   }
 }

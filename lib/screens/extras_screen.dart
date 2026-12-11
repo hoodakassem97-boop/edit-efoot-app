@@ -255,8 +255,33 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
             style: TextStyle(color: Colors.black54),
           ),
           const SizedBox(height: 20),
-          Text('قوة التأثير: ${(_zoomIntensity * 100).toStringAsFixed(0)}%',
-              style: const TextStyle(fontWeight: FontWeight.bold)),
+          const Text('قوة التأثير', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton.filledTonal(
+                icon: const Icon(Icons.remove_rounded),
+                onPressed: () => setState(
+                  () => _zoomIntensity = (_zoomIntensity - 0.01).clamp(0.05, 0.25),
+                ),
+              ),
+              SizedBox(
+                width: 70,
+                child: Text(
+                  '${(_zoomIntensity * 100).round()}%',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton.filledTonal(
+                icon: const Icon(Icons.add_rounded),
+                onPressed: () => setState(
+                  () => _zoomIntensity = (_zoomIntensity + 0.01).clamp(0.05, 0.25),
+                ),
+              ),
+            ],
+          ),
           Slider(
             value: _zoomIntensity,
             min: 0.05,

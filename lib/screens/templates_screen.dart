@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/overlay_templates.dart';
 import '../widgets/squircle_icon.dart';
-import '../widgets/app_back_button.dart';
+import '../widgets/tool_sheet.dart';
 
 /// شاشة اختيار قالب التصميم (بانر هدف / فوز / هايلايتس ...)
 /// ترجع للمحرر بالنوع المختار + النص المطلوب
@@ -26,12 +26,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: const Text('قوالب التصميم'),
-      ),
-      body: Column(
+    return ToolSheet(
+      title: 'قوالب التصميم',
+      child: Column(
         children: [
           Expanded(
             child: GridView.builder(
