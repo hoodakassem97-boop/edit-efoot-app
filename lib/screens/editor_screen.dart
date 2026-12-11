@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:gallery_saver_plus/gallery_saver.dart';
+import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/platform_preset.dart';
@@ -522,7 +522,7 @@ class _EditorScreenState extends State<EditorScreen> {
     }
 
     await ExportHistoryStore.add(finalPath);
-    await GallerySaver.saveVideo(finalPath);
+    await Gal.putVideo(finalPath);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم الحفظ في معرض الصور بنجاح ✅')),
