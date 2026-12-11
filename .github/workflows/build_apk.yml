@@ -75,6 +75,39 @@ jobs:
             sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS" || true
           fi
 
+      - name: Disable release lint (works around AGP lint crash on some androidx libs)
+        run: |
+          python3 - <<'PYEOF'
+          import re
+
+          for path in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      content = f.read()
+              except FileNotFoundError:
+                  continue
+
+              if "checkReleaseBuilds" in content:
+                  print(f"{path}: lint block already present, skipping")
+                  continue
+
+              is_kts = path.endswith(".kts")
+              if is_kts:
+                  lint_block = "\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+              else:
+                  lint_block = "\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
+
+              match = re.search(r"android\s*\{", content)
+              if match:
+                  insert_at = match.end()
+                  content = content[:insert_at] + lint_block + content[insert_at:]
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(content)
+                  print(f"{path}: lint block inserted")
+              else:
+                  print(f"{path}: 'android {{' block not found")
+          PYEOF
+
       - name: Install dependencies
         run: flutter pub get
 
