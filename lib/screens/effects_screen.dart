@@ -1,7 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../widgets/squircle_icon.dart';
-import '../widgets/app_back_button.dart';
 
 /// شاشة الفلاتر والتأثيرات: فلاتر لونية، سرعة، موسيقى، تدوير، تلاشي،
 /// حذف جزء من المنتصف، علامة مائية، وتثبيت الصورة
@@ -46,36 +45,70 @@ class _EffectsScreenState extends State<EffectsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sheetHeight = MediaQuery.of(context).size.height * 0.68;
     return DefaultTabController(
       length: 8,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: const AppBackButton(),
-          title: const Text('الفلاتر والتأثيرات'),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(text: 'فلاتر'),
-              Tab(text: 'السرعة'),
-              Tab(text: 'موسيقى'),
-              Tab(text: 'تدوير'),
-              Tab(text: 'تلاشي'),
-              Tab(text: 'حذف جزء'),
-              Tab(text: 'علامة مائية'),
-              Tab(text: 'تثبيت'),
-            ],
-          ),
+      child: Container(
+        height: sheetHeight,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
-        body: TabBarView(
+        child: Column(
           children: [
-            _buildFiltersTab(),
-            _buildSpeedTab(),
-            _buildMusicTab(),
-            _buildRotateTab(),
-            _buildFadeTab(),
-            _buildRemoveSegmentTab(),
-            _buildWatermarkTab(),
-            _buildStabilizeTab(),
+            const SizedBox(height: 10),
+            Container(
+              width: 42,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.black12,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 4, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'الفلاتر والتأثيرات',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const TabBar(
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'فلاتر'),
+                Tab(text: 'السرعة'),
+                Tab(text: 'موسيقى'),
+                Tab(text: 'تدوير'),
+                Tab(text: 'تلاشي'),
+                Tab(text: 'حذف جزء'),
+                Tab(text: 'علامة مائية'),
+                Tab(text: 'تثبيت'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildFiltersTab(),
+                  _buildSpeedTab(),
+                  SingleChildScrollView(child: _buildMusicTab()),
+                  _buildRotateTab(),
+                  SingleChildScrollView(child: _buildFadeTab()),
+                  SingleChildScrollView(child: _buildRemoveSegmentTab()),
+                  SingleChildScrollView(child: _buildWatermarkTab()),
+                  SingleChildScrollView(child: _buildStabilizeTab()),
+                ],
+              ),
+            ),
           ],
         ),
       ),

@@ -228,9 +228,11 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _openEffects() async {
-    final result = await pushSmooth<Map<String, dynamic>>(
-      context,
-      EffectsScreen(videoDuration: _videoDuration),
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EffectsScreen(videoDuration: _videoDuration),
     );
     if (result == null) return;
 
@@ -347,9 +349,11 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Future<void> _openExtras() async {
-    final result = await pushSmooth<Map<String, dynamic>>(
-      context,
-      ExtrasScreen(videoDuration: _videoDuration),
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ExtrasScreen(videoDuration: _videoDuration),
     );
     if (result == null) return;
 

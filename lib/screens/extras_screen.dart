@@ -1,9 +1,9 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../widgets/app_back_button.dart';
 
-/// شاشة "إضافات برو" — ستيكرز عامة، نص متحرك، مكتبة موسيقى ومؤثرات صوتية
-/// مُصنَّعة محليًا، وتأثيرات حركية زي الزووم بنش.
+/// لوحة "إضافات برو" — بتتفتح كقائمة سفلية (Bottom Sheet) فوق الفيديو
+/// بالظبط زي كاب كات، عشان الفيديو يفضل ظاهر وانت بتعدل.
+/// ستيكرز عامة، نص متحرك، زووم بنش، ومكتبة موسيقى ومؤثرات صوتية مُصنَّعة محليًا.
 class ExtrasScreen extends StatefulWidget {
   final double videoDuration;
   const ExtrasScreen({super.key, required this.videoDuration});
@@ -51,28 +51,62 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sheetHeight = MediaQuery.of(context).size.height * 0.64;
     return DefaultTabController(
       length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: const AppBackButton(),
-          title: const Text('إضافات برو'),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(text: 'ستيكرز'),
-              Tab(text: 'نص متحرك'),
-              Tab(text: 'زووم بنش'),
-              Tab(text: 'مكتبة صوتية'),
-            ],
-          ),
+      child: Container(
+        height: sheetHeight,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
-        body: TabBarView(
+        child: Column(
           children: [
-            _buildStickersTab(),
-            _buildAnimatedTextTab(),
-            _buildZoomPunchTab(),
-            _buildAudioLibraryTab(),
+            const SizedBox(height: 10),
+            Container(
+              width: 42,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.black12,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 4, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'إضافات برو',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const TabBar(
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'ستيكرز'),
+                Tab(text: 'نص متحرك'),
+                Tab(text: 'زووم بنش'),
+                Tab(text: 'مكتبة صوتية'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  SingleChildScrollView(child: _buildStickersTab()),
+                  SingleChildScrollView(child: _buildAnimatedTextTab()),
+                  SingleChildScrollView(child: _buildZoomPunchTab()),
+                  _buildAudioLibraryTab(),
+                ],
+              ),
+            ),
           ],
         ),
       ),
