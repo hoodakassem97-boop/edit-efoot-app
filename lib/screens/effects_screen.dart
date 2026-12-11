@@ -157,12 +157,12 @@ class _EffectsScreenState extends State<EffectsScreen> {
         children: [
           ElevatedButton.icon(
             onPressed: () async {
-              final result = await FilePicker.platform.pickFiles(type: FileType.audio);
-              if (result == null || result.files.single.path == null) return;
+              final file = await FilePicker.pickFile(type: FileType.audio);
+              if (file == null || file.path == null) return;
               if (!mounted) return;
               Navigator.pop(context, {
                 'action': 'music',
-                'path': result.files.single.path!,
+                'path': file.path!,
                 'volume': _musicVolume,
                 'keepOriginal': _keepOriginalAudio,
               });
@@ -382,12 +382,12 @@ class _EffectsScreenState extends State<EffectsScreen> {
           const SizedBox(height: 10),
           ElevatedButton.icon(
             onPressed: () async {
-              final result = await FilePicker.platform.pickFiles(type: FileType.image);
-              if (result == null || result.files.single.path == null) return;
+              final file = await FilePicker.pickFile(type: FileType.image);
+              if (file == null || file.path == null) return;
               if (!mounted) return;
               Navigator.pop(context, {
                 'action': 'watermark',
-                'path': result.files.single.path!,
+                'path': file.path!,
                 'position': _watermarkPosition,
                 'opacity': _watermarkOpacity,
               });
