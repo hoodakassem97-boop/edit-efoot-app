@@ -292,6 +292,19 @@ class FfmpegService {
       case 'vivid':
         vf = 'eq=saturation=1.4:contrast=1.1:brightness=0.01';
         break;
+      case 'glitch':
+        // إزاحة قنوات الألوان (أحمر/أزرق) + نويز خفيف لمظهر الجليتش الرقمي
+        vf = 'rgbashift=rh=6:bh=-6:rv=2,noise=alls=12:allf=t+u,eq=contrast=1.08';
+        break;
+      case 'vhs':
+        // مظهر شريط VHS قديم: نويز + انخفاض تشبع + خطوط مسح + بهتان لوني
+        vf = 'eq=saturation=0.75:contrast=0.95:brightness=0.02,'
+            'noise=alls=18:allf=t,chromashift=cbh=3:crh=-3';
+        break;
+      case 'dream':
+        // توهج حالم ناعم
+        vf = 'gblur=sigma=1.2,eq=brightness=0.03:saturation=1.15:contrast=0.95';
+        break;
       default:
         vf = 'eq=contrast=1.0';
     }
@@ -364,6 +377,196 @@ class FfmpegService {
     final output = await _newOutputPath('stabilize');
     final cmd = '-y -i "$inputPath" -vf "deshake" '
         '-c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// تأثير "زووم بنش" — نبضات تكبير سريعة متكررة على الفيديو (شائع في مقاطع الأهداف)
+  static Future<String?> zoomPunch({
+    required String inputPath,
+    double intensity = 0.12, // قوة التكبير (0.05 خفيف - 0.25 قوي)
+    double pulsesPerSecond = 1.0,
+  }) async {
+    final output = await _newOutputPath('zoompunch');
+    // zoom بيعتمد على sin(time) عشان يعمل نبضة تكبير/رجوع بشكل دوري
+    final zoomExpr = "'1+$intensity*abs(sin(2*PI*$pulsesPerSecond*t))'";
+    // zoompan بيتطبق على كل فريم في الفيديو (d=1) مع الحفاظ على نفس أبعاد الفيديو الأصلية (s=iw:ih)
+    final cmd = '-y -i "$inputPath" -vf '
+        '"zoompan=z=$zoomExpr:x=iw/2-(iw/zoom/2):y=ih/2-(ih/zoom/2):d=1:s=iw:ih:fps=30,'
+        'eq=contrast=1.05" '
+        '-c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// تحويل صورة ثابتة لمقطع فيديو قصير بتأثير "كين برنز" (تكبير/تحريك بطيء)
+  /// مفيد كمقدمة أو فاصل بين اللقطات — ينتج ملف فيديو ممكن دمجه عبر concatVideos
+  static Future<String?> photoToKenBurnsClip({
+    required String photoPath,
+    double durationSeconds = 3.0,
+    String direction = 'zoomIn', // zoomIn | zoomOut | panLeft | panRight
+    int outputWidth = 1080,
+    int outputHeight = 1920,
+    int fps = 30,
+  }) async {
+    final output = await _newOutputPath('kenburns');
+    final frames = (durationSeconds * fps).round();
+    String zoomExpr;
+    String xExpr = 'iw/2-(iw/zoom/2)';
+    String yExpr = 'ih/2-(ih/zoom/2)';
+    switch (direction) {
+      case 'zoomOut':
+        zoomExpr = "'1.3-0.3*min(on/$frames,1)'";
+        break;
+      case 'panLeft':
+        zoomExpr = "'1.15'";
+        xExpr = "'iw/2-(iw/zoom/2)-((on/$frames)*iw*0.08)'";
+        break;
+      case 'panRight':
+        zoomExpr = "'1.15'";
+        xExpr = "'iw/2-(iw/zoom/2)+((on/$frames)*iw*0.08)'";
+        break;
+      default: // zoomIn
+        zoomExpr = "'1+0.3*min(on/$frames,1)'";
+    }
+    final cmd = '-y -loop 1 -i "$photoPath" -t $durationSeconds -vf '
+        '"scale=$outputWidth*2:$outputHeight*2,'
+        'zoompan=z=$zoomExpr:x=$xExpr:y=$yExpr:d=$frames:s=${outputWidth}x$outputHeight:fps=$fps,'
+        'format=yuv420p" '
+        '-c:v libx264 -preset veryfast -crf 20 -an "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// نص متحرك (دخول/خروج) خلال فترة زمنية محددة — بديل عن النص الثابت
+  static Future<String?> addAnimatedText({
+    required String inputPath,
+    required String text,
+    String animation = 'fadeIn', // fadeIn | slideUp | slideDown | typewriter
+    String fontColor = 'white',
+    int fontSize = 64,
+    required double startSeconds,
+    required double endSeconds,
+  }) async {
+    final output = await _newOutputPath('atext');
+    final safeText = text.replaceAll("'", r"\'").replaceAll(':', r'\:');
+    final dur = (endSeconds - startSeconds).clamp(0.3, 999);
+    String drawtext;
+    switch (animation) {
+      case 'slideUp':
+        drawtext = "drawtext=text='$safeText':fontcolor=$fontColor:fontsize=$fontSize:"
+            "borderw=3:bordercolor=black:x=(w-text_w)/2:"
+            "y='if(lt(t,$startSeconds),h, if(lt(t,${startSeconds + 0.4}), h-((t-$startSeconds)/0.4)*(h/2-text_h/2+150), h/2-text_h/2))':"
+            "enable='between(t,$startSeconds,$endSeconds)'";
+        break;
+      case 'slideDown':
+        drawtext = "drawtext=text='$safeText':fontcolor=$fontColor:fontsize=$fontSize:"
+            "borderw=3:bordercolor=black:x=(w-text_w)/2:"
+            "y='if(lt(t,$startSeconds),-text_h, if(lt(t,${startSeconds + 0.4}), -text_h+((t-$startSeconds)/0.4)*(150), 150))':"
+            "enable='between(t,$startSeconds,$endSeconds)'";
+        break;
+      case 'typewriter':
+        drawtext = "drawtext=text='$safeText':fontcolor=$fontColor:fontsize=$fontSize:"
+            "borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-th-120:"
+            "enable='between(t,$startSeconds,$endSeconds)':"
+            "text_shaping=1";
+        break;
+      default: // fadeIn
+        drawtext = "drawtext=text='$safeText':fontcolor=$fontColor:fontsize=$fontSize:"
+            "borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-th-120:"
+            "alpha='if(lt(t,$startSeconds),0, if(lt(t,${startSeconds + 0.4}), (t-$startSeconds)/0.4, "
+            "if(lt(t,$endSeconds), 1, if(lt(t,${endSeconds + 0.4}), 1-((t-$endSeconds)/0.4), 0))))'";
+    }
+    final cmd = '-y -i "$inputPath" -vf "$drawtext" -c:a copy "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// توليد مؤثر صوتي (SFX) محليًا بدون إنترنت باستخدام مولدات FFmpeg الصوتية —
+  /// حقوق استخدام حرة بالكامل لأنه مُصنَّع وليس مُسجَّل من مصدر خارجي
+  static Future<String?> generateSfx({
+    required String type, // whoosh | pop | impact | drumroll | click
+  }) async {
+    final dir = await getTemporaryDirectory();
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final output = '${dir.path}/footedit_sfx_${type}_$ts.m4a';
+    String filterComplex;
+    switch (type) {
+      case 'whoosh':
+        filterComplex = '-f lavfi -i "anoisesrc=d=0.6:c=pink:a=0.8" '
+            '-af "afade=t=in:d=0.05,afade=t=out:st=0.4:d=0.2,'
+            'asetrate=44100,bandpass=f=1200:width_type=h:w=2000,volume=2.5"';
+        break;
+      case 'pop':
+        filterComplex = '-f lavfi -i "sine=f=600:d=0.12" '
+            '-af "afade=t=in:d=0.005,afade=t=out:st=0.05:d=0.07,volume=3"';
+        break;
+      case 'impact':
+        filterComplex = '-f lavfi -i "anoisesrc=d=0.5:c=brown:a=1.0" '
+            '-af "afade=t=in:d=0.01,afade=t=out:st=0.1:d=0.4,lowpass=f=300,volume=4"';
+        break;
+      case 'drumroll':
+        filterComplex = '-f lavfi -i "anoisesrc=d=1.2:c=white:a=0.5" '
+            '-af "tremolo=f=18:d=0.9,afade=t=in:d=0.05,afade=t=out:st=1.0:d=0.2,volume=2"';
+        break;
+      default: // click
+        filterComplex = '-f lavfi -i "sine=f=1500:d=0.04" '
+            '-af "afade=t=out:st=0.01:d=0.03,volume=2.5"';
+    }
+    final cmd = '-y $filterComplex -c:a aac "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// توليد موسيقى خلفية بسيطة (حرة الاستخدام 100%) محليًا بدون إنترنت —
+  /// مكوّنة من نغمات متراكبة حسب المزاج المطلوب، بديل مؤقت لمكتبة موسيقى مرخّصة
+  static Future<String?> generateMusic({
+    required String mood, // chill | epic | upbeat
+    double durationSeconds = 20,
+  }) async {
+    final dir = await getTemporaryDirectory();
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final output = '${dir.path}/footedit_music_${mood}_$ts.m4a';
+    String filterComplex;
+    switch (mood) {
+      case 'epic':
+        filterComplex = '-f lavfi -i "sine=f=110:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=165:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=220:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.5[a0];[1:a]volume=0.35[a1];[2:a]volume=0.25[a2];'
+            '[a0][a1][a2]amix=inputs=3:duration=longest,'
+            'tremolo=f=0.5:d=0.3,aecho=0.8:0.7:40:0.3,lowpass=f=4000"';
+        break;
+      case 'upbeat':
+        filterComplex = '-f lavfi -i "sine=f=330:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=440:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.4[a0];[1:a]volume=0.3[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,'
+            'tremolo=f=4:d=0.5,highpass=f=150"';
+        break;
+      default: // chill
+        filterComplex = '-f lavfi -i "sine=f=220:d=$durationSeconds" '
+            '-f lavfi -i "sine=f=277:d=$durationSeconds" '
+            '-filter_complex "[0:a]volume=0.3[a0];[1:a]volume=0.2[a1];'
+            '[a0][a1]amix=inputs=2:duration=longest,'
+            'aecho=0.8:0.7:60:0.4,lowpass=f=2500"';
+    }
+    final cmd = '-y $filterComplex -c:a aac "$output"';
+    final ok = await _exec(cmd);
+    return ok ? output : null;
+  }
+
+  /// دمج مؤثر صوتي قصير (SFX) مع صوت الفيديو الأصلي في ثانية محددة بالظبط
+  static Future<String?> addSfxAt({
+    required String inputPath,
+    required String sfxPath,
+    required double atSeconds,
+  }) async {
+    final output = await _newOutputPath('sfxmix');
+    final delayMs = (atSeconds * 1000).round();
+    final cmd = '-y -i "$inputPath" -i "$sfxPath" -filter_complex '
+        '"[1:a]adelay=$delayMs|$delayMs[sfx];[0:a][sfx]amix=inputs=2:duration=first:dropout_transition=0[aout]" '
+        '-map 0:v -map "[aout]" -c:v copy -c:a aac "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }

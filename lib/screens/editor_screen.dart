@@ -17,6 +17,7 @@ import 'templates_screen.dart';
 import 'settings_screen.dart';
 import 'effects_screen.dart';
 import 'player_card_screen.dart';
+import 'extras_screen.dart';
 
 class EditorScreen extends StatefulWidget {
   final File videoFile;
@@ -343,6 +344,94 @@ class _EditorScreenState extends State<EditorScreen> {
       _showFailure('فشل إضافة الكارت للفيديو');
     }
     if (mounted) setState(() => _isProcessing = false);
+  }
+
+  Future<void> _openExtras() async {
+    final result = await pushSmooth<Map<String, dynamic>>(
+      context,
+      ExtrasScreen(videoDuration: _videoDuration),
+    );
+    if (result == null) return;
+
+    _pushUndo();
+    setState(() {
+      _isProcessing = true;
+      _progress = 0;
+      _statusMessage = 'جاري التنفيذ...';
+    });
+
+    String? output;
+    try {
+      switch (result['action']) {
+        case 'sticker':
+          setState(() => _statusMessage = 'جاري إضافة الستيكر...');
+          output = await FfmpegService.addTimedOverlay(
+            inputPath: _currentFile.path,
+            overlayImagePath: result['imagePath'] as String,
+            position: result['position'] as String,
+            startSeconds: result['start'] as double,
+            endSeconds: result['end'] as double,
+          );
+          break;
+        case 'animatedText':
+          setState(() => _statusMessage = 'جاري إضافة النص المتحرك...');
+          output = await FfmpegService.addAnimatedText(
+            inputPath: _currentFile.path,
+            text: result['text'] as String,
+            animation: result['animation'] as String,
+            startSeconds: result['start'] as double,
+            endSeconds: result['end'] as double,
+          );
+          break;
+        case 'zoomPunch':
+          setState(() => _statusMessage = 'جاري تطبيق زووم بنش...');
+          output = await FfmpegService.zoomPunch(
+            inputPath: _currentFile.path,
+            intensity: result['intensity'] as double,
+          );
+          break;
+        case 'generatedMusic':
+          setState(() => _statusMessage = 'جاري توليد الموسيقى...');
+          final musicPath = await FfmpegService.generateMusic(
+            mood: result['mood'] as String,
+            durationSeconds: result['duration'] as double,
+          );
+          if (musicPath == null) throw Exception('فشل توليد الموسيقى');
+          setState(() => _statusMessage = 'جاري دمج الموسيقى مع الفيديو...');
+          output = await FfmpegService.addBackgroundMusic(
+            inputPath: _currentFile.path,
+            musicPath: musicPath,
+            musicVolume: result['volume'] as double,
+            keepOriginalAudio: result['keepOriginal'] as bool,
+          );
+          break;
+        case 'sfx':
+          setState(() => _statusMessage = 'جاري توليد المؤثر الصوتي...');
+          final sfxPath = await FfmpegService.generateSfx(type: result['sfxType'] as String);
+          if (sfxPath == null) throw Exception('فشل توليد المؤثر الصوتي');
+          setState(() => _statusMessage = 'جاري دمج المؤثر مع الفيديو...');
+          output = await FfmpegService.addSfxAt(
+            inputPath: _currentFile.path,
+            sfxPath: sfxPath,
+            atSeconds: result['atSeconds'] as double,
+          );
+          break;
+      }
+
+      if (output == null) throw Exception('فشلت العملية');
+
+      await _swapCurrentFile(output);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم التنفيذ بنجاح ✅')),
+      );
+    } catch (e) {
+      if (_undoHistory.isNotEmpty) _undoHistory.removeLast();
+      _showFailure('حصل خطأ: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
   }
 
   Future<String?> _requireApiKey() async {
@@ -690,6 +779,12 @@ class _EditorScreenState extends State<EditorScreen> {
                   label: 'كارت لاعب/مدرب',
                   gradientColors: AppGradients.yellow,
                   onTap: _isProcessing ? null : _openPlayerCard,
+                ),
+                _ToolButton(
+                  icon: Icons.auto_awesome_motion_rounded,
+                  label: 'إضافات برو',
+                  gradientColors: AppGradients.red,
+                  onTap: _isProcessing ? null : _openExtras,
                 ),
                 _ToolButton(
                   icon: Icons.subtitles_rounded,

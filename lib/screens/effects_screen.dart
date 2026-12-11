@@ -32,6 +32,9 @@ class _EffectsScreenState extends State<EffectsScreen> {
     _FilterOption('cinematic', 'سينمائي', Icons.theaters),
     _FilterOption('sepia', 'سيبيا', Icons.filter_drama),
     _FilterOption('vivid', 'حيوي', Icons.auto_awesome),
+    _FilterOption('glitch', 'جليتش', Icons.broken_image_rounded),
+    _FilterOption('vhs', 'VHS قديم', Icons.tv_rounded),
+    _FilterOption('dream', 'حالم', Icons.blur_on_rounded),
   ];
 
   @override
