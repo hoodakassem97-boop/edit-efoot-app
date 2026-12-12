@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../widgets/squircle_icon.dart';
+import '../widgets/tool_sheet.dart';
 
 /// شاشة الفلاتر والتأثيرات: فلاتر لونية، سرعة، موسيقى، تدوير، تلاشي،
 /// حذف جزء من المنتصف، علامة مائية، وتثبيت الصورة
@@ -73,6 +74,23 @@ class _EffectsScreenState extends State<EffectsScreen> {
                     child: Text(
                       'الفلاتر والتأثيرات',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.info_outline_rounded),
+                    tooltip: 'طريقة الاستخدام',
+                    onPressed: () => showHelpDialog(
+                      context,
+                      'الفلاتر والتأثيرات',
+                      '• فلاتر: دوس على أي فلتر وهيتطبق على الفيديو كله فورًا.\n'
+                      '• السرعة: اختار نسبة السرعة (أبطأ/أسرع) وطبّق.\n'
+                      '• موسيقى: اختار ملف صوت من جهازك ليتحط كخلفية للفيديو.\n'
+                      '• تدوير: دوّر أو اقلب الفيديو بزاوية معينة.\n'
+                      '• تلاشي: يضيف تلاشي (fade in/out) في بداية ونهاية الفيديو.\n'
+                      '• حذف جزء: حرّك طرفي الشريط لتحديد الجزء اللي عايز تشيله من المنتصف.\n'
+                      '• علامة مائية: اختار صورة/شعار وحدد مكانها وشفافيتها.\n'
+                      '• تثبيت: يقلل الاهتزاز في الفيديو (مفيد لو مصوّر بإيدك).\n\n'
+                      'كل أداة بتطبّق فورًا على الفيديو، وتقدر تتراجع عنها بزرار "تراجع" أعلى شاشة المونتاج.',
                     ),
                   ),
                   IconButton(

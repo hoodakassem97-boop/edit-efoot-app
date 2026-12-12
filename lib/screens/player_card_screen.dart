@@ -79,6 +79,11 @@ class _PlayerCardScreenState extends State<PlayerCardScreen> {
     final d = widget.videoDuration;
     return ToolSheet(
       title: 'كارت لاعب / مدرب',
+      helpText: '١) اختر "لاعب" أو "مدرب".\n'
+          '٢) دوس "اختيار صورة" وهات صورة من جهازك إنت (مش صور رسمية من اللعبة).\n'
+          '٣) اكتب الاسم والمعلومة اللي عايزها تظهر.\n'
+          '٤) حدد في أنهي مكان في الفيديو يظهر فيه الكارت (الفترة الزمنية بالسلايدر).\n'
+          '٥) دوس "إنشاء الكارت" — هيتحط فوق الفيديو في الوقت ده بس.',
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

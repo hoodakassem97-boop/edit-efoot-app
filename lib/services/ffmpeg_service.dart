@@ -94,7 +94,7 @@ class FfmpegService {
         '[0:v]trim=start=$cutEnd:end=$end,setpts=PTS-STARTPTS[v1];'
         '[0:a]atrim=start=$cutEnd:end=$end,asetpts=PTS-STARTPTS[a1];'
         '[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]" '
-        '-map "[v]" -map "[a]" -c:v libx264 -preset veryfast -crf 20 -c:a aac "$output"';
+        '-map "[v]" -map "[a]" -c:v libx264 -preset ultrafast -crf 20 -c:a aac "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -110,7 +110,7 @@ class FfmpegService {
     final h = preset.height;
     final cmd = '-y -i "$inputPath" '
         '-vf "scale=$w:$h:force_original_aspect_ratio=increase,crop=$w:$h,fps=${preset.fps}" '
-        '-c:v libx264 -preset veryfast -crf 20 -c:a aac "$output"';
+        '-c:v libx264 -preset ultrafast -crf 20 -c:a aac "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -302,7 +302,7 @@ class FfmpegService {
   }) async {
     final output = await _newOutputPath('filter_$filterType');
     final vf = filterVf(filterType);
-    final cmd = '-y -i "$inputPath" -vf "$vf" -c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+    final cmd = '-y -i "$inputPath" -vf "$vf" -c:v libx264 -preset ultrafast -crf 20 -c:a copy "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -332,7 +332,7 @@ class FfmpegService {
 
     final cmd = '-y -i "$inputPath" '
         '-filter_complex "[0:v]setpts=${ptsFactor.toStringAsFixed(3)}*PTS[v];[0:a]$atempoChain[a]" '
-        '-map "[v]" -map "[a]" -c:v libx264 -preset veryfast -crf 20 -c:a aac "$output"';
+        '-map "[v]" -map "[a]" -c:v libx264 -preset ultrafast -crf 20 -c:a aac "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -370,7 +370,7 @@ class FfmpegService {
   static Future<String?> stabilize({required String inputPath}) async {
     final output = await _newOutputPath('stabilize');
     final cmd = '-y -i "$inputPath" -vf "deshake" '
-        '-c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+        '-c:v libx264 -preset ultrafast -crf 20 -c:a copy "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -382,13 +382,15 @@ class FfmpegService {
     double pulsesPerSecond = 1.0,
   }) async {
     final output = await _newOutputPath('zoompunch');
-    // zoom بيعتمد على sin(time) عشان يعمل نبضة تكبير/رجوع بشكل دوري
-    final zoomExpr = "'1+$intensity*abs(sin(2*PI*$pulsesPerSecond*t))'";
+    // ملحوظة: فلتر zoompan مش بيدعم المتغير 't' (الوقت) زي باقي الفلاتر —
+    // بيدعم بس 'on' (رقم الفريم في الخرج)، فبنحسب الوقت التقريبي يدويًا = on/fps
+    const fps = 30;
+    final zoomExpr = "'1+$intensity*abs(sin(2*PI*$pulsesPerSecond*on/$fps))'";
     // zoompan بيتطبق على كل فريم في الفيديو (d=1) مع الحفاظ على نفس أبعاد الفيديو الأصلية (s=iw:ih)
     final cmd = '-y -i "$inputPath" -vf '
-        '"zoompan=z=$zoomExpr:x=iw/2-(iw/zoom/2):y=ih/2-(ih/zoom/2):d=1:s=iw:ih:fps=30,'
+        '"zoompan=z=$zoomExpr:x=iw/2-(iw/zoom/2):y=ih/2-(ih/zoom/2):d=1:s=iw:ih:fps=$fps,'
         'eq=contrast=1.05" '
-        '-c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+        '-c:v libx264 -preset ultrafast -crf 22 -c:a copy "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -427,7 +429,7 @@ class FfmpegService {
         '"scale=$outputWidth*2:$outputHeight*2,'
         'zoompan=z=$zoomExpr:x=$xExpr:y=$yExpr:d=$frames:s=${outputWidth}x$outputHeight:fps=$fps,'
         'format=yuv420p" '
-        '-c:v libx264 -preset veryfast -crf 20 -an "$output"';
+        '-c:v libx264 -preset ultrafast -crf 20 -an "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -656,7 +658,7 @@ class FfmpegService {
       default:
         vf = 'null';
     }
-    final cmd = '-y -i "$inputPath" -vf "$vf" -c:v libx264 -preset veryfast -crf 20 -c:a copy "$output"';
+    final cmd = '-y -i "$inputPath" -vf "$vf" -c:v libx264 -preset ultrafast -crf 20 -c:a copy "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }
@@ -675,7 +677,7 @@ class FfmpegService {
     final af = 'afade=t=in:st=0:d=$fadeInSeconds,'
         'afade=t=out:st=${fadeOutStart.toStringAsFixed(2)}:d=$fadeOutSeconds';
     final cmd = '-y -i "$inputPath" -vf "$vf" -af "$af" '
-        '-c:v libx264 -preset veryfast -crf 20 -c:a aac "$output"';
+        '-c:v libx264 -preset ultrafast -crf 20 -c:a aac "$output"';
     final ok = await _exec(cmd);
     return ok ? output : null;
   }

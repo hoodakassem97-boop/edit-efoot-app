@@ -78,6 +78,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       context,
       ToolSheet(
         title: 'الفلاتر',
+        helpText: 'دوس على أي فلتر من الشبكة وهيتطبق على الصورة فورًا.\n'
+            'تقدر تجرب فلاتر تانية بعد كده، أو تدوس "تراجع" في أعلى الشاشة لو عايز ترجع للي قبله.',
         child: GridView.builder(
           padding: const EdgeInsets.all(16),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -132,6 +134,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       context,
       ToolSheet(
         title: 'تدوير وقلب',
+        helpText: 'اختار نوع التدوير أو القلب اللي محتاجه من القائمة ودوس عليه — هيتطبق على الصورة فورًا.',
         child: ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: options.length,
@@ -165,6 +168,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
           return ToolSheet(
             title: 'ضبط الصورة',
             heightFraction: 0.5,
+            helpText: 'حرّك السلايدرات لضبط السطوع والتباين والتشبع، وشوف الفرق لما تدوس "تطبيق".\n'
+                '0 = بدون تغيير في كل سلايدر.',
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -226,6 +231,9 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
           return ToolSheet(
             title: 'إضافة نص',
             heightFraction: 0.5,
+            helpText: '١) اكتب النص في الخانة.\n'
+                '٢) اختار مكان ظهوره (أعلى / منتصف / أسفل).\n'
+                '٣) دوس "إضافة" وهيتكتب فوق الصورة فورًا.',
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -284,6 +292,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
           return ToolSheet(
             title: 'مكان الستيكر',
             heightFraction: 0.4,
+            helpText: 'اخترت صورة الستيكر خلاص — دلوقتي حدد في أي ركن من الصورة تظهر، '
+                'وبعدين دوس "إضافة الستيكر".',
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

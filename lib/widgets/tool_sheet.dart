@@ -8,11 +8,15 @@ class ToolSheet extends StatelessWidget {
   final Widget child;
   final double heightFraction;
 
+  /// نص شرح طريقة الاستخدام بالخطوات — لو موجود، بيظهر زرار (ℹ️) بجانب العنوان
+  final String? helpText;
+
   const ToolSheet({
     super.key,
     required this.title,
     required this.child,
     this.heightFraction = 0.64,
+    this.helpText,
   });
 
   @override
@@ -45,6 +49,12 @@ class ToolSheet extends StatelessWidget {
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
+                if (helpText != null)
+                  IconButton(
+                    icon: const Icon(Icons.info_outline_rounded),
+                    tooltip: 'طريقة الاستخدام',
+                    onPressed: () => showHelpDialog(context, title, helpText!),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.pop(context),
@@ -57,6 +67,31 @@ class ToolSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// نافذة موحّدة لعرض شرح طريقة استخدام أي أداة بالخطوات بالظبط
+void showHelpDialog(BuildContext context, String title, String helpText) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded, color: Colors.green),
+          const SizedBox(width: 8),
+          Expanded(child: Text('طريقة استخدام: $title')),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Text(helpText, style: const TextStyle(height: 1.5)),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('تمام، فهمت'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// دالة مساعدة موحّدة لفتح أي أداة كقائمة سفلية فوق الشاشة الحالية

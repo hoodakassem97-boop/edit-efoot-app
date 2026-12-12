@@ -28,6 +28,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   Widget build(BuildContext context) {
     return ToolSheet(
       title: 'قوالب التصميم',
+      helpText: 'دوس على أي قالب من القائمة عشان يتحط فوق فيديوهك مباشرة.\n'
+          '• القوالب دي إطارات/بانرات تصميم عامة بس، مش شعارات أو كروت لاعبين.\n'
+          '• تقدر تشيله لاحقًا بزرار "تراجع" في أعلى شاشة المونتاج لو مش عاجبك.',
       child: Column(
         children: [
           Expanded(

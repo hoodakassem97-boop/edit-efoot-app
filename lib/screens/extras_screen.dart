@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../widgets/tool_sheet.dart';
 
 /// لوحة "إضافات برو" — بتتفتح كقائمة سفلية (Bottom Sheet) فوق الفيديو
 /// بالظبط زي كاب كات، عشان الفيديو يفضل ظاهر وانت بتعدل.
@@ -79,6 +80,19 @@ class _ExtrasScreenState extends State<ExtrasScreen> {
                     child: Text(
                       'إضافات برو',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.info_outline_rounded),
+                    tooltip: 'طريقة الاستخدام',
+                    onPressed: () => showHelpDialog(
+                      context,
+                      'إضافات برو',
+                      '• ستيكرز: اختار صورة من جهازك، حدد مكانها والوقت اللي تظهر فيه، ودوس "إضافة".\n'
+                      '• نص متحرك: اكتب النص، اختار نوع الحركة والوقت، ودوس "إضافة".\n'
+                      '• زووم بنش: حدد قوة التأثير بالأرقام أو السلايدر، ودوس "تطبيق".\n'
+                      '• مكتبة صوتية: اختار نوع الموسيقى أو المؤثر الصوتي، حدد المستوى/الوقت، ودوس "توليد وإضافة".\n\n'
+                      'كل أداة هنا بتتصنّع وتتطبّق تلقائي على الفيديو الحالي، وتقدر تتراجع عنها بزرار "تراجع" أعلى الشاشة.',
                     ),
                   ),
                   IconButton(
